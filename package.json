@@ -1,0 +1,1 @@
+{"description":"Word Avalanche — letters rain from the sky, spell words before your tray overflows. A make.fun word-game bounty entry.","license":"MIT","name":"word-avalanche","scripts":{"demo":"node main.ts auto 42","serve":"node main.ts serve","start":"node main.ts","test":"node main.ts test"},"type":"module","version":"1.0.0"}

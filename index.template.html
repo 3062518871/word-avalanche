@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Avalanche — letters rain, words save you</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --accent:#f59e0b; --good:#34d399; --bad:#f87171; --tile:#334155; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:flex; justify-content:center; }
+  .wrap { width:min(560px,100%); padding:20px 16px 40px; }
+  h1 { margin:4px 0 2px; font-size:28px; letter-spacing:.5px; }
+  h1 span { color:var(--accent); }
+  .tag { color:var(--muted); margin:0 0 16px; font-size:14px; }
+  .stats { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .stat { flex:1; min-width:100px; background:var(--panel); border-radius:10px; padding:10px 12px; }
+  .stat b { display:block; font-size:20px; }
+  .stat small { color:var(--muted); }
+  .bar { height:8px; background:#0b1220; border-radius:4px; overflow:hidden; margin-top:6px; }
+  .bar > div { height:100%; background:var(--accent); width:100%; transition:width .3s; }
+  .sky { position:relative; height:110px; background:linear-gradient(#1e3a5f,#0f172a); border-radius:12px; overflow:hidden; margin-bottom:12px; }
+  .sky .cloud { position:absolute; color:#475569; font-size:12px; }
+  .fall { position:absolute; top:-56px; left:50%; transform:translateX(-50%); width:52px; height:52px; border-radius:10px; background:var(--accent); color:#111827; font-size:28px; font-weight:800; display:flex; align-items:center; justify-content:center; animation:fall .7s ease-in forwards; box-shadow:0 6px 16px rgba(0,0,0,.4); }
+  @keyframes fall { to { top:44px; } }
+  .tray { display:flex; gap:8px; min-height:64px; margin-bottom:10px; }
+  .slot { flex:1; height:64px; border-radius:10px; background:var(--tile); border:2px dashed #475569; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; cursor:pointer; user-select:none; position:relative; }
+  .slot.filled { border-style:solid; border-color:#64748b; background:#3b4a63; }
+  .slot.used { opacity:.25; }
+  .slot.oldest { border-color:var(--bad); }
+  .slot .val { position:absolute; bottom:2px; right:6px; font-size:10px; color:var(--muted); }
+  .wordbox { background:var(--panel); border-radius:10px; padding:12px; min-height:56px; font-size:26px; letter-spacing:4px; text-align:center; margin-bottom:10px; }
+  .wordbox:empty::before { content:"tap tray letters to build a word"; color:var(--muted); font-size:14px; letter-spacing:0; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  button { flex:1; min-width:90px; padding:12px 8px; border:0; border-radius:10px; font-size:15px; font-weight:700; cursor:pointer; background:#334155; color:var(--ink); }
+  button.primary { background:var(--accent); color:#111827; }
+  button:disabled { opacity:.4; cursor:default; }
+  #msg { min-height:44px; background:var(--panel); border-radius:10px; padding:10px 12px; font-size:15px; margin-bottom:12px; }
+  #msg.good { color:var(--good); } #msg.bad { color:var(--bad); }
+  .echo { color:var(--accent); font-weight:700; }
+  .found { background:var(--panel); border-radius:10px; padding:12px; font-size:14px; line-height:1.7; }
+  .found b { color:var(--good); }
+  details { margin-top:12px; color:var(--muted); font-size:14px; line-height:1.6; }
+  details summary { cursor:pointer; color:var(--ink); font-weight:600; }
+  .overlay { position:fixed; inset:0; background:rgba(2,6,23,.85); display:none; align-items:center; justify-content:center; z-index:10; }
+  .overlay.show { display:flex; }
+  .card { background:var(--panel); border-radius:16px; padding:28px; width:min(420px,90%); text-align:center; }
+  .card h2 { margin:0 0 8px; font-size:26px; }
+  .card p { color:var(--muted); line-height:1.6; }
+  .card button { margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>WORD <span>AVALANCHE</span></h1>
+  <p class="tag">Letters rain from the sky. Spell words before your tray overflows — or get buried.</p>
+
+  <div class="stats">
+    <div class="stat"><b id="score">0</b><small>score · win at 200</small></div>
+    <div class="stat"><b id="lives">♥♥♥</b><small>lives</small></div>
+    <div class="stat"><b id="deck">60</b><small>letters left in the sky</small><div class="bar"><div id="deckbar"></div></div></div>
+  </div>
+
+  <div class="sky" id="sky"><span class="cloud" style="left:12px;top:14px">☁</span><span class="cloud" style="right:20px;top:30px">☁</span><span class="cloud" style="left:46%;top:8px">☁</span></div>
+
+  <div class="tray" id="tray"></div>
+  <div class="wordbox" id="wordbox"></div>
+  <div class="btns">
+    <button class="primary" id="submit">Spell it ✓</button>
+    <button id="clear">Clear</button>
+    <button id="pass">Pass</button>
+    <button id="hint">Hint (−5)</button>
+  </div>
+  <div id="msg">Press <b>New game</b> — or just start: the first letter is already falling.</div>
+  <div class="found" id="found"><b>Words you found:</b> <span id="foundlist">—</span><br><span id="best"></span></div>
+
+  <details>
+    <summary>How to play</summary>
+    <p>One letter falls into your tray every turn. Your tray holds 7 letters. Type or tap tray
+    letters to build a word (3+ letters, must be a real word), then <b>Spell it</b>. The letters
+    you used leave the tray and you score <b>length² + letter values</b> (rare letters J, Q, X, Z
+    are worth 8–10). <b>Echo chain:</b> if your word starts with the last letter of your previous
+    word, it scores ×1.5. <b>Avalanche Clear:</b> use all 7 tray letters in one word for +50.
+    If a letter falls when the tray is full, the tray avalanches: you lose a life and your 3 oldest
+    letters are buried. You have 3 lives. Survive all 60 letters or reach 200 points to win.
+    <b>Hint</b> shows a word you can spell (−5 points, 3 per game). <b>Pass</b> skips spelling this turn.</p>
+  </details>
+  <div class="btns" style="margin-top:12px"><button id="newgame">New game</button></div>
+</div>
+
+<div class="overlay" id="overlay"><div class="card">
+  <h2 id="endtitle"></h2>
+  <p id="endtext"></p>
+  <button class="primary" id="again">Play again</button>
+</div></div>
+
+<script>
+"use strict";
+// Word list: the 10,000 most common English words, filtered to 3-8 letters.
+const WORDS = __WORDS_JSON__;
+const WORD_SET = new Set(WORDS);
+const VALUES = {A:1,E:1,I:1,O:1,N:1,R:1,T:1,L:1,S:1,U:1,D:2,G:2,B:3,C:3,M:3,P:3,F:4,H:4,V:4,W:4,Y:4,K:5,J:8,X:8,Q:10,Z:10};
+const TRAY_SIZE = 7, DECK_SIZE = 60, MAX_LIVES = 3, WIN_SCORE = 200, CLEAR_BONUS = 50, HINT_COST = 5, MAX_HINTS = 3;
+
+let S = null; // game state
+function buildDeck() {
+  const freq = [["E",12],["T",9.1],["A",8.2],["O",7.5],["I",7],["N",6.7],["S",6.3],["H",6.1],["R",6],["D",4.3],["L",4],["U",2.8],["C",2.8],["M",2.4],["W",2.4],["F",2.2],["G",2],["Y",2],["P",1.9],["B",1.5],["V",1],["K",.8],["J",.4],["X",.4],["Q",.3],["Z",.3]];
+  const deck = [];
+  for (const [l, f] of freq) { const n = Math.max(1, Math.round(f / 100 * DECK_SIZE)); for (let i = 0; i < n; i++) deck.push(l); }
+  while (deck.length > DECK_SIZE) deck.splice(Math.floor(Math.random() * deck.length), 1);
+  while (deck.length < DECK_SIZE) deck.push("E");
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  return deck;
+}
+function newGame() {
+  S = { tray: [], deck: buildDeck(), lives: MAX_LIVES, score: 0, found: [], best: "", bestPts: 0, last: "", hints: 0, over: false, won: false, current: [] };
+  document.getElementById("overlay").classList.remove("show");
+  setMsg("A letter is falling… spell a word from your tray before it overflows!");
+  render(); dropLetter();
+}
+function canForm(word, tray) {
+  const pool = {};
+  for (const c of tray) pool[c] = (pool[c] || 0) + 1;
+  for (const c of word) { if (!pool[c]) return false; pool[c]--; }
+  return true;
+}
+function scoreWord(word, echo) {
+  let p = word.length * word.length;
+  for (const c of word) p += VALUES[c] || 1;
+  return echo ? Math.floor(p * 1.5) : p;
+}
+function bestFromTray() {
+  let best = "", bestScore = 0;
+  for (const w of WORDS) {
+    if (w.length < 3 || w.length > S.tray.length || w.length < best.length) continue;
+    if (!canForm(w.toUpperCase(), S.tray)) continue;
+    const s = scoreWord(w.toUpperCase(), false);
+    if (w.length > best.length || s > bestScore) { best = w; bestScore = s; }
+  }
+  return best;
+}
+function dropLetter() {
+  if (S.over) return;
+  if (S.deck.length === 0) { endGame(true, "You survived all 60 letters!"); return; }
+  const letter = S.deck.pop();
+  const sky = document.getElementById("sky");
+  const fall = document.createElement("div");
+  fall.className = "fall"; fall.textContent = letter;
+  sky.appendChild(fall);
+  setTimeout(() => {
+    fall.remove();
+    S.tray.push(letter);
+    S.current = [];
+    if (S.tray.length > TRAY_SIZE) {
+      const buried = S.tray.splice(0, 3);
+      S.lives--;
+      setMsg(`🌨 AVALANCHE! The tray overflowed — buried ${buried.join(", ")}. ${S.lives} ${S.lives === 1 ? "life" : "lives"} left.`, "bad");
+      if (S.lives <= 0) { render(); endGame(false, "The avalanche buried you."); return; }
+    } else {
+      setMsg(`A “${letter}” fell into your tray.`);
+    }
+    render();
+  }, 720);
+}
+function submitWord() {
+  if (S.over) return;
+  const word = S.current.map(i => S.tray[i]).join("");
+  if (word.length < 3) { setMsg("Too short — words need at least 3 letters.", "bad"); return; }
+  if (!WORD_SET.has(word.toLowerCase())) { setMsg(`“${word}” is not in the dictionary. Try another word.`, "bad"); return; }
+  const echo = S.last !== "" && word[0] === S.last[S.last.length - 1];
+  let pts = scoreWord(word, echo);
+  const clear = S.tray.length === TRAY_SIZE && word.length === TRAY_SIZE;
+  if (clear) pts += CLEAR_BONUS;
+  const used = new Set(S.current);
+  S.tray = S.tray.filter((_, i) => !used.has(i));
+  S.current = [];
+  S.score += pts; S.found.push(word);
+  if (pts > S.bestPts) { S.bestPts = pts; S.best = word; }
+  S.last = word;
+  setMsg(`+${pts} — “${word}”!${echo ? " 🔁 Echo chain ×1.5!" : ""}${clear ? " 🏆 AVALANCHE CLEAR +50!" : ""}`, "good");
+  render();
+  if (S.score >= WIN_SCORE) { endGame(true, `You reached ${WIN_SCORE} points!`); return; }
+  dropLetter();
+}
+function pass() { if (S.over) return; S.current = []; setMsg("You let that letter sit. Next one is coming…"); render(); dropLetter(); }
+function hint() {
+  if (S.over) return;
+  if (S.hints >= MAX_HINTS) { setMsg("No hints left (3 per game).", "bad"); return; }
+  const w = bestFromTray();
+  if (!w) { setMsg("No word can be made from this tray — pass and wait for the next letter.", "bad"); return; }
+  S.hints++; S.score = Math.max(0, S.score - HINT_COST);
+  setMsg(`💡 Hint (−${HINT_COST} pts): you can spell “${w.toUpperCase()}” from this tray.`, "");
+  render();
+}
+function endGame(won, reason) {
+  S.over = true; S.won = won;
+  document.getElementById("endtitle").textContent = won ? "★ You beat the avalanche! ★" : "Buried by the avalanche";
+  document.getElementById("endtext").textContent =
+    `${reason} Final score: ${S.score} — ${S.found.length} words, best “${S.best}” (${S.bestPts} pts).` +
+    (S.found.length ? ` Words: ${S.found.join(", ")}.` : "");
+  document.getElementById("overlay").classList.add("show");
+  render();
+}
+function setMsg(text, kind) {
+  const m = document.getElementById("msg");
+  m.textContent = text; m.className = kind || "";
+}
+function render() {
+  document.getElementById("score").textContent = S.score;
+  document.getElementById("lives").textContent = "♥".repeat(S.lives) + "♡".repeat(MAX_LIVES - S.lives);
+  document.getElementById("deck").textContent = S.deck.length;
+  document.getElementById("deckbar").style.width = (S.deck.length / DECK_SIZE * 100) + "%";
+  const trayEl = document.getElementById("tray");
+  trayEl.innerHTML = "";
+  for (let i = 0; i < TRAY_SIZE; i++) {
+    const slot = document.createElement("div");
+    slot.className = "slot" + (i < S.tray.length ? " filled" : "") + (S.current.includes(i) ? " used" : "") + (i === 0 && S.tray.length === TRAY_SIZE ? " oldest" : "");
+    if (i < S.tray.length) {
+      slot.textContent = S.tray[i];
+      const v = document.createElement("span"); v.className = "val"; v.textContent = VALUES[S.tray[i]];
+      slot.appendChild(v);
+      slot.onclick = () => {
+        if (S.over) return;
+        const k = S.current.indexOf(i);
+        if (k >= 0) S.current.splice(k, 1); else S.current.push(i);
+        render();
+      };
+    }
+    trayEl.appendChild(slot);
+  }
+  document.getElementById("wordbox").textContent = S.current.map(i => S.tray[i]).join("");
+  document.getElementById("foundlist").textContent = S.found.length ? S.found.join(", ") : "—";
+  document.getElementById("best").textContent = S.best ? `Best word: “${S.best}” (${S.bestPts} pts) · Hints used: ${S.hints}/${MAX_HINTS}` : "";
+  const echoHint = S.last ? `Echo chain: start your next word with “${S.last[S.last.length - 1]}” for ×1.5` : "";
+  if (echoHint && !S.over) {
+    const m = document.getElementById("msg");
+    if (!m.textContent.includes("AVALANCHE") && !m.textContent.includes("Hint")) {
+      // keep the last result message; show the echo hint as a title on the word box instead
+    }
+  }
+  document.getElementById("submit").disabled = S.over;
+  document.getElementById("pass").disabled = S.over;
+  document.getElementById("hint").disabled = S.over;
+}
+document.getElementById("submit").onclick = submitWord;
+document.getElementById("clear").onclick = () => { S.current = []; render(); };
+document.getElementById("pass").onclick = pass;
+document.getElementById("hint").onclick = hint;
+document.getElementById("newgame").onclick = newGame;
+document.getElementById("again").onclick = newGame;
+document.addEventListener("keydown", (e) => {
+  if (!S || S.over) return;
+  if (e.key === "Enter") { submitWord(); return; }
+  if (e.key === "Backspace") { S.current.pop(); render(); return; }
+  const ch = e.key.toUpperCase();
+  if (/^[A-Z]$/.test(ch)) {
+    const idx = S.tray.findIndex((c, i) => c === ch && !S.current.includes(i));
+    if (idx >= 0) { S.current.push(idx); render(); }
+  }
+});
+newGame();
+</script>
+</body>
+</html>
