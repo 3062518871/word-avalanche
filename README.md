@@ -24,6 +24,10 @@ node main.ts serve
 # Watch the bot play a seeded demo game (no terminal needed)
 node main.ts auto 42
 
+# Hand the game in for judging (writes dossier.json — see below)
+node main.ts handin
+# or: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+
 # Run the built-in tests
 node main.ts test
 ```
@@ -56,11 +60,27 @@ Scoring is Scrabble-style: words score length² plus letter values (common lette
 
 | File | What it is |
 |---|---|
-| `main.ts` | The entrypoint the grader runs. Terminal game, `serve` mode (serves `index.html`), `auto` demo mode, and `test` mode. No dependencies. |
+| `main.ts` | The entrypoint the grader runs. Terminal game, `serve` mode (serves `index.html`), `auto` demo mode, `test` mode, and `handin` mode (copies `game/` and `screenshots/` to the output directory and writes `dossier.json` — the file the judge compares entries by). No dependencies. |
+| `game/` | The game as the judge sees it: `index.html` (the browser game, self-contained) and `about.json` (rules, scoring, modes, and real demo/test evidence). |
+| `screenshots/` | 3 JPEG captures of the game running in a desktop browser (1280×800): start, mid-game, and the win screen. The first by name is the cover. Stored in the repository base64-encoded (`*.jpg.b64`, plain text); the hand-in decodes them into real JPEGs. |
+| `vendor/makefun-game.ts` | make.fun's own dossier library (from the bounty kit): builds `dossier.json` from `game/` and `screenshots/`. |
 | `index.html` | The browser game — one self-contained file, no server or network needed. |
 | `index.template.html` | The browser game's source template; `index.html` is generated from it with the word list embedded. |
 | `words.ts` | The 7,204-word dictionary (data, not code). Source: the 10,000 most common English words, filtered to 3–8 letters, with file-format/tech abbreviations removed. |
 | `package.json` | `npm start` / `npm test` shortcuts. |
+
+## How the judge sees it
+
+The grader runs `node main.ts` with `MAKEFUN_OUTPUT_DIR=/output`. The program
+copies `game/` and `screenshots/` into that directory and writes
+`dossier.json` (schema `makefun/dossier/v1`): the game's source text plus the
+three screenshots, built by the vendored make.fun library. That dossier is
+what the bounty judge compares entries by — the first submission ran the
+program but wrote no dossier, so the judge had nothing to compare and the
+entry scored nothing in round 1. `node main.ts test` verifies the hand-in
+itself: it hands in twice into fresh directories and checks the dossier is
+valid, holds 3 JPEG screenshots, embeds the game source, and is
+byte-identical across runs.
 
 ## How the pieces fit
 
